@@ -1,7 +1,7 @@
-# Fork-specific changes (`2.5.0h1`)
+# Fork-specific changes (`2.5.2h3`)
 
 This fork carries patches on top of upstream `sebo/postreact` releases.
-The current branch is `dpad/2.5.0h1`, sitting on top of upstream `v2.5`.
+The current branch is `dpad/2.5.2h3`, sitting on top of upstream `v2.5.2`.
 
 The fork name — *postreact-notifications-and-visible-reacted* — names
 the two themes:
@@ -174,7 +174,7 @@ without hovering or opening the popup.
 
 ## Migration ordering
 
-The fork's migration graph at 2.5.0h1:
+The fork's migration graph at 2.5.2h3:
 
 ```
 install_schema
@@ -183,23 +183,33 @@ install_schema
               └── install_data_2_1_1
                     └── install_data_2_3
                           ├── install_data_2_3_1h   ← fork-only (adds user_postreact_notify_mode)
-                          └── install_data_2_5     ← upstream 2.5 (adds icon_order)
+                          ├── install_data_2_5     ← upstream 2.5 (adds icon_order)
+                          │     └── install_data_2_5_0h3   ← fork-only (topic/post_id indexes)
+                          └── install_data_2_5_2     ← upstream 2.5.2 (adds butt_position config)
+                                └── install_data_2_5_2h3   ← fork-only (re-asserts indexes)
 
 install_acp_module
   └── install_acp_module_1_3_5
 ```
 
-`install_data_2_3_1h` and `install_data_2_5` both depend on
-`install_data_2_3` independently. phpBB's migrator handles this:
+`install_data_2_5` and `install_data_2_5_2` are the upstream chain;
+`install_data_2_3_1h`, `install_data_2_5_0h3` and `install_data_2_5_2h3`
+are fork-only. `install_data_2_5_2h3` re-asserts the same indexes as
+`install_data_2_5_0h3` — `add_index` is idempotent, so it is safe no
+matter which path a board arrives by:
 
-- **Fresh install on 2.5.0h1**: both run in dependency order.
-- **Upgrade from 2.3.1h1 → 2.5.0h1**: only `install_data_2_5` runs
-  (the hotfix migration is already recorded in `phpbb_migrations`).
+- **Fresh install on 2.5.2h3**: both upstream and fork migrations run
+  in dependency order.
+- **Upgrade from 2.5.0h3 → 2.5.2h3**: `install_data_2_5_0h3` is already
+  recorded; `install_data_2_5_2` and `install_data_2_5_2h3` run.
+- **Upgrade from upstream 2.5.2 → 2.5.2h3**: `install_data_2_5_2` is
+  already recorded; `install_data_2_5_0h3` and `install_data_2_5_2h3`
+  run, and the duplicate index adds are no-ops.
 
-Neither carries an `effectively_installed()` for the column add. That
-relies on phpBB's migration ledger to prevent re-runs. Worth adding
-one to `install_data_2_3_1h` if the fork ever ships outside our own
-hands — `db_tools->sql_column_exists($users_table, 'user_postreact_notify_mode')`.
+Neither carries an `effectively_installed()` for the column add or the
+indexes. That relies on phpBB's migration ledger to prevent re-runs.
+Worth adding one to `install_data_2_3_1h` if the fork ever ships outside
+our own hands — `db_tools->sql_column_exists($users_table, 'user_postreact_notify_mode')`.
 
 ---
 
@@ -208,16 +218,22 @@ hands — `db_tools->sql_column_exists($users_table, 'user_postreact_notify_mode
 Long-term workflow when a new upstream release lands:
 
 1. `git fetch upstream`
-2. `git checkout dpad/<new_version>` (branch off the new tag, not the
-   previous fork branch).
-3. `git cherry-pick` the three functional commits from this branch
-   in order: notifications, visible reacted, version bump.
-4. Resolve any conflicts. If upstream has refactored
-   `react_controller`, `main_listener`, or the templates we touch,
-   conflicts will land there — see
-   [the merge writeup](#) (or `ext/postreact-versions/2.3.1_to_ours.patch`
-   in the live install) for the shape of each delta.
-5. Re-tag `v<new_version>h1` and rebuild the dist zip.
+2. `git checkout -b dpad/<new_version>h3 dpad/<previous>h3` (branch off
+   the previous fork branch, not the new tag).
+3. `git merge v<new_version>` — both sides diverge from the same base,
+   so this is a clean 3-way merge. Conflicts land in the files both
+   sides touched: `event/main_listener.php`, `styles/all/theme/ajax_call.js`,
+   `styles/prosilver/theme/main.css`, `controller/*_controller.php`,
+   `language/en/common.php`, `composer.json`.
+4. Resolve each conflict by keeping the fork's version where it
+   supersedes upstream (e.g. our page-scoped batch loader in
+   `main_listener` already does what upstream's per-post batching does),
+   and folding upstream's genuinely new features back in (new config
+   keys, template restructures, security hardening in `ajax_call.js`).
+5. Add a fork migration `install_data_<version>h3` depending on the
+   newest upstream migration, bump `composer.json` to `<version>h3`,
+   and refresh the migration-ordering section above.
+6. Re-tag `v<new_version>h3` and rebuild the dist zip.
 
 Anything cleanly upstream-able (the visible-reacted UI is the
 likeliest candidate) should be opened as a PR against

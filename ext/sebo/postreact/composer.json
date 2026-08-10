@@ -2,7 +2,7 @@
     "name": "sebo/postreact",
     "type": "phpbb-extension",
     "description": "Post reaction",
-    "version": "2.5.0h3",
+    "version": "2.5.2h3",
     "time": "2026-08-11",
     "license": "GPL-2.0-only",
     "authors": [
@@ -20,7 +20,7 @@
     "extra": {
         "display-name": "PostReaction",
         "soft-require": {
-            "phpbb/phpbb": ">=3.3.0,<5.0.0@dev"
+            "phpbb/phpbb": ">=3.3.0,<4.0.0@dev"
         }
     }
 }
