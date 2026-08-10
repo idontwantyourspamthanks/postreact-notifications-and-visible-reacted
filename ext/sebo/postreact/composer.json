@@ -2,8 +2,8 @@
     "name": "sebo/postreact",
     "type": "phpbb-extension",
     "description": "Post reaction",
-    "version": "2.5.0h1",
-    "time": "2026-05-02",
+    "version": "2.5.0h3",
+    "time": "2026-08-11",
     "license": "GPL-2.0-only",
     "authors": [
         {
