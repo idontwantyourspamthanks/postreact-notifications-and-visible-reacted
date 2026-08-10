@@ -174,7 +174,7 @@ without hovering or opening the popup.
 
 ## Migration ordering
 
-The fork's migration graph at 2.5.2h3:
+The fork's migration graph at 2.5.2h3b:
 
 ```
 install_schema
@@ -185,18 +185,19 @@ install_schema
                           ├── install_data_2_3_1h   ← fork-only (adds user_postreact_notify_mode)
                           ├── install_data_2_5     ← upstream 2.5 (adds icon_order)
                           │     └── install_data_2_5_0h3   ← fork-only (topic/post_id indexes)
-                          └── install_data_2_5_2     ← upstream 2.5.2 (adds butt_position config)
+                          └── install_data_2_5_2     ← upstream 2.5.2 (butt_position config — BROKEN, see below)
                                 └── install_data_2_5_2h3   ← fork-only (re-asserts indexes)
+                                      └── install_data_2_5_2h3b ← fork-only (fixes butt_position config)
 
 install_acp_module
   └── install_acp_module_1_3_5
 ```
 
 `install_data_2_5` and `install_data_2_5_2` are the upstream chain;
-`install_data_2_3_1h`, `install_data_2_5_0h3` and `install_data_2_5_2h3`
-are fork-only. `install_data_2_5_2h3` re-asserts the same indexes as
-`install_data_2_5_0h3` — `add_index` is idempotent, so it is safe no
-matter which path a board arrives by:
+`install_data_2_3_1h`, `install_data_2_5_0h3`, `install_data_2_5_2h3`
+and `install_data_2_5_2h3b` are fork-only. `install_data_2_5_2h3`
+re-asserts the same indexes as `install_data_2_5_0h3` — `add_index` is
+idempotent, so it is safe no matter which path a board arrives by:
 
 - **Fresh install on 2.5.2h3**: both upstream and fork migrations run
   in dependency order.
@@ -205,6 +206,17 @@ matter which path a board arrives by:
 - **Upgrade from upstream 2.5.2 → 2.5.2h3**: `install_data_2_5_2` is
   already recorded; `install_data_2_5_0h3` and `install_data_2_5_2h3`
   run, and the duplicate index adds are no-ops.
+
+### Upstream bug: `install_data_2_5_2` config in `update_schema`
+
+Upstream's `install_data_2_5_2` places `config.add`/`config.remove` for
+`sebo_postreact_butt_position` inside `update_schema()`/`revert_schema()`.
+The migrator ignores config operations in `update_schema()`, so the
+config is never created — an undefined-index notice on the PostReaction
+ACP page. `install_data_2_5_2h3b` runs after the whole h3 chain and
+performs the config.add in `update_data()`, where it belongs. `config.add`
+is a no-op if the config already exists, so it is safe for boards that
+already created it manually.
 
 Neither carries an `effectively_installed()` for the column add or the
 indexes. That relies on phpBB's migration ledger to prevent re-runs.
